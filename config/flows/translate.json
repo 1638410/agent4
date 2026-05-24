@@ -1,0 +1,46 @@
+{
+  "id": "__template_translate__",
+  "name": "中英互译",
+  "description": "语言翻译：输入原文 → LLM 翻译 → 返回译文。",
+  "nodes": [
+    {
+      "id": "input_1",
+      "type": "input",
+      "label": "输入原文",
+      "position": { "x": 200, "y": 50 },
+      "config": {},
+      "fsrs_state": null
+    },
+    {
+      "id": "llm_1",
+      "type": "llm_call",
+      "label": "翻译引擎",
+      "position": { "x": 200, "y": 200 },
+      "config": {
+        "model_id": "local-llama",
+        "system_prompt": "你是一个专业翻译助手。规则：\n- 中文输入 → 翻译成 English\n- English input → 翻译成 中文\n- 保持原意，不要添加解释\n- 输出格式：只输出译文，不要额外说明",
+        "temperature": 0.2,
+        "max_tokens": 2048
+      },
+      "fsrs_state": null
+    },
+    {
+      "id": "output_1",
+      "type": "output",
+      "label": "译文",
+      "position": { "x": 200, "y": 350 },
+      "config": {},
+      "fsrs_state": null
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "input_1", "target": "llm_1", "label": null, "condition": null },
+    { "id": "e2", "source": "llm_1", "target": "output_1", "label": null, "condition": null }
+  ],
+  "metadata": {
+    "created_at": "",
+    "updated_at": "",
+    "version": 1,
+    "tags": ["template", "translate", "language"]
+  }
+}

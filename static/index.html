@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>agent4 — Visual Model Connector</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div><h1>⚡ agent4</h1><span class="ver" id="health-status">connecting…</span></div>
+    <div id="ws-stats"></div>
+  </header>
+
+  <main>
+    <!-- Quick Ask -->
+    <div class="card full-width">
+      <h3>💬 Quick Ask</h3>
+      <div class="quick-ask">
+        <input id="ask-input" type="text" placeholder="Ask anything — cached answers return instantly…">
+        <button onclick="quickAsk()">Ask</button>
+      </div>
+      <div id="quick-result"></div>
+    </div>
+
+    <!-- Flow Templates -->
+    <div class="card">
+      <h3>📋 Flow Templates</h3>
+      <div class="template-list" id="template-list">loading…</div>
+    </div>
+
+    <!-- Your Flows -->
+    <div class="card">
+      <h3>🔀 Your Flows</h3>
+      <div class="flow-list" id="flow-list">loading…</div>
+    </div>
+
+    <!-- FSRS Oracle -->
+    <div class="card">
+      <h3>🧠 FSRS Oracle</h3>
+      <div id="fsrs-stats">loading…</div>
+    </div>
+
+    <!-- Cache -->
+    <div class="card">
+      <h3>🗄️ Cache (C0/C1)</h3>
+      <div id="cache-stats">loading…</div>
+    </div>
+
+    <!-- MCTS -->
+    <div class="card">
+      <h3>🌳 MCTS Tree</h3>
+      <div id="mcts-status"><span class="badge">connecting…</span></div>
+      <div class="metric" style="margin-top:8px;">
+        <span>MCTS is live via WebSocket. Send <code>mcts</code> or <code>stats</code> commands to explore.</span>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    agent4 — Speed-first architecture. Cache hits ≤1μs. FSRS + MCTS + ngram cache.
+  </footer>
+
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>

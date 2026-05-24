@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>agent4 优化目标 — 速度优先架构</title>
+<style>
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── Slide Container ── */
+  .slide-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 4rem 6rem;
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    pointer-events: none;
+  }
+
+  .slide.active {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+
+  .slide.exit {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+
+  /* ── Slide Number ── */
+  .slide-number {
+    position: absolute;
+    bottom: 1.5rem;
+    right: 2rem;
+    font-size: 0.8rem;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Title Slide ── */
+  .slide-title {
+    text-align: center;
+  }
+
+  .slide-title h1 {
+    font-size: 3.5rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 1rem;
+  }
+
+  .slide-title .subtitle {
+    font-size: 1.3rem;
+    color: #94a3b8;
+    margin-bottom: 2.5rem;
+    line-height: 1.6;
+  }
+
+  .slide-title .badge {
+    display: inline-block;
+    padding: 0.4rem 1.2rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    margin: 0.3rem;
+  }
+
+  .badge-blue { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); }
+  .badge-purple { background: rgba(129, 140, 248, 0.15); color: #818cf8; border: 1px solid rgba(129,140,248,0.3); }
+  .badge-green { background: rgba(74, 222, 128, 0.15); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+  .badge-amber { background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251,191,36,0.3); }
+
+  /* ── Content Slides ── */
+  .slide-content {
+    width: 100%;
+    max-width: 1100px;
+  }
+
+  .slide-content h2 {
+    font-size: 2.2rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+    color: #f1f5f9;
+  }
+
+  .slide-content .section-line {
+    width: 4rem;
+    height: 4px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    border-radius: 2px;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Cards ── */
+  .card-grid {
+    display: grid;
+    gap: 1.2rem;
+  }
+
+  .card-grid-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card-grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+  .card {
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(51, 65, 85, 0.5);
+    border-radius: 12px;
+    padding: 1.5rem;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .card:hover {
+    border-color: rgba(56, 189, 248, 0.3);
+    transform: translateY(-2px);
+  }
+
+  .card .icon {
+    font-size: 1.8rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .card h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 0.5rem;
+  }
+
+  .card p {
+    font-size: 0.9rem;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+
+  .card .metric {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #38bdf8;
+    margin-top: 0.5rem;
+  }
+
+  .card .metric.green { color: #4ade80; }
+  .card .metric.amber { color: #fbbf24; }
+  .card .metric.purple { color: #818cf8; }
+
+  /* ── Pipeline ── */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+  }
+
+  .pipeline-stage {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(51, 65, 85, 0.6);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    text-align: center;
+    min-width: 120px;
+  }
+
+  .pipeline-stage .stage-label {
+    font-size: 0.75rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .pipeline-stage .stage-value {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-top: 0.3rem;
+  }
+
+  .pipeline-stage .stage-sub {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: 0.2rem;
+  }
+
+  .pipeline-arrow {
+    color: #475569;
+    font-size: 1.5rem;
+  }
+
+  .pipeline-stage.hit { border-color: rgba(74, 222, 128, 0.4); }
+  .pipeline-stage.hit .stage-value { color: #4ade80; }
+  .pipeline-stage.fast { border-color: rgba(56, 189, 248, 0.4); }
+  .pipeline-stage.fast .stage-value { color: #38bdf8; }
+  .pipeline-stage.deep { border-color: rgba(192, 132, 252, 0.4); }
+  .pipeline-stage.deep .stage-value { color: #c084fc; }
+
+  /* ── Stats Row ── */
+  .stats-row {
+    display: flex;
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+
+  .stat-box {
+    flex: 1;
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(51, 65, 85, 0.5);
+    border-radius: 12px;
+    padding: 1.2rem;
+    text-align: center;
+  }
+
+  .stat-box .stat-number {
+    font-size: 2rem;
+    font-weight: 700;
+  }
+
+  .stat-box .stat-label {
+    font-size: 0.85rem;
+    color: #94a3b8;
+    margin-top: 0.3rem;
+  }
+
+  .stat-box.blue .stat-number { color: #38bdf8; }
+  .stat-box.green .stat-number { color: #4ade80; }
+  .stat-box.amber .stat-number { color: #fbbf24; }
+  .stat-box.purple .stat-number { color: #c084fc; }
+
+  /* ── Table ── */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 1.2rem 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th {
+    text-align: left;
+    padding: 0.7rem 1rem;
+    background: rgba(30, 41, 59, 0.8);
+    color: #94a3b8;
+    font-weight: 500;
+    border-bottom: 1px solid #334155;
+  }
+
+  td {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+    color: #cbd5e1;
+  }
+
+  tr:hover td { background: rgba(30, 41, 59, 0.4); }
+
+  /* ── Comparison ── */
+  .compare-row {
+    display: flex;
+    gap: 1.5rem;
+    margin: 1.5rem 0;
+  }
+
+  .compare-col {
+    flex: 1;
+    background: rgba(30, 41, 59, 0.5);
+    border-radius: 12px;
+    padding: 1.5rem;
+    border: 1px solid rgba(51, 65, 85, 0.4);
+  }
+
+  .compare-col h3 {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid;
+  }
+
+  .compare-col.old h3 { color: #f87171; border-color: rgba(248,113,113,0.3); }
+  .compare-col.new h3 { color: #4ade80; border-color: rgba(74,222,128,0.3); }
+
+  .compare-col ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .compare-col li {
+    padding: 0.4rem 0;
+    font-size: 0.9rem;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .compare-col li::before {
+    content: "✗";
+    color: #f87171;
+    font-weight: 700;
+  }
+
+  .compare-col.new li::before {
+    content: "✓";
+    color: #4ade80;
+  }
+
+  /* ── Key Insight ── */
+  .insight-box {
+    background: linear-gradient(135deg, rgba(56,189,248,0.08), rgba(129,140,248,0.08));
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 12px;
+    padding: 1.8rem 2rem;
+    margin: 1.5rem 0;
+  }
+
+  .insight-box p {
+    font-size: 1.05rem;
+    line-height: 1.7;
+    color: #cbd5e1;
+  }
+
+  .insight-box strong {
+    color: #38bdf8;
+  }
+
+  /* ── Progress Bar ── */
+  .progress-bar {
+    display: flex;
+    height: 2rem;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 1rem 0;
+  }
+
+  .progress-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #0f172a;
+  }
+
+  .progress-seg.green { background: #4ade80; }
+  .progress-seg.blue { background: #38bdf8; }
+  .progress-seg.amber { background: #fbbf24; }
+  .progress-seg.purple { background: #c084fc; }
+
+  /* ── Navigation ── */
+  .nav-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1rem 2rem;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(51, 65, 85, 0.4);
+    z-index: 100;
+  }
+
+  .nav-btn {
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    color: #38bdf8;
+    padding: 0.5rem 1.2rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .nav-btn:hover { background: rgba(56, 189, 248, 0.2); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .nav-dots {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .nav-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #334155;
+    cursor: pointer;
+    transition: background 0.3s, transform 0.2s;
+    border: none;
+    padding: 0;
+  }
+
+  .nav-dot.active {
+    background: #38bdf8;
+    transform: scale(1.3);
+  }
+
+  .nav-dot:hover { background: #475569; }
+  .nav-dot.active:hover { background: #38bdf8; }
+
+  .nav-page {
+    color: #64748b;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    min-width: 4rem;
+    text-align: center;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .slide { padding: 2rem 1.5rem; }
+    .slide-title h1 { font-size: 2.2rem; }
+    .slide-content h2 { font-size: 1.6rem; }
+    .card-grid-2, .card-grid-3, .card-grid-4 { grid-template-columns: 1fr; }
+    .compare-row { flex-direction: column; }
+    .pipeline { flex-wrap: wrap; }
+    .stats-row { flex-wrap: wrap; }
+    .stat-box { min-width: 45%; }
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide.active .card,
+  .slide.active .stat-box,
+  .slide.active .pipeline-stage {
+    animation: fadeInUp 0.5s ease forwards;
+  }
+
+  .slide.active .card:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .card:nth-child(2) { animation-delay: 0.1s; }
+  .slide.active .card:nth-child(3) { animation-delay: 0.15s; }
+  .slide.active .card:nth-child(4) { animation-delay: 0.2s; }
+
+  .slide.active .stat-box:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .stat-box:nth-child(2) { animation-delay: 0.1s; }
+  .slide.active .stat-box:nth-child(3) { animation-delay: 0.15s; }
+  .slide.active .stat-box:nth-child(4) { animation-delay: 0.2s; }
+
+  .slide.active .pipeline-stage:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .pipeline-stage:nth-child(3) { animation-delay: 0.1s; }
+  .slide.active .pipeline-stage:nth-child(5) { animation-delay: 0.15s; }
+  .slide.active .pipeline-stage:nth-child(7) { animation-delay: 0.2s; }
+
+  /* ── Layer Diagram ── */
+  .layer-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 1.5rem 0;
+  }
+
+  .layer-row {
+    display: flex;
+    align-items: center;
+    border-radius: 10px;
+    padding: 0.8rem 1.2rem;
+    gap: 1rem;
+  }
+
+  .layer-row .layer-name {
+    min-width: 120px;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .layer-row .layer-desc {
+    font-size: 0.85rem;
+    color: #94a3b8;
+    flex: 1;
+  }
+
+  .layer-row .layer-time {
+    font-size: 0.8rem;
+    font-weight: 500;
+    min-width: 70px;
+    text-align: right;
+  }
+
+  .layer-s0 { background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74,222,128,0.2); }
+  .layer-s0 .layer-name { color: #4ade80; }
+  .layer-s0 .layer-time { color: #4ade80; }
+
+  .layer-s1 { background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56,189,248,0.15); }
+  .layer-s1 .layer-name { color: #38bdf8; }
+  .layer-s1 .layer-time { color: #38bdf8; }
+
+  .layer-s2 { background: rgba(192, 132, 252, 0.08); border: 1px solid rgba(192,132,252,0.15); }
+  .layer-s2 .layer-name { color: #c084fc; }
+  .layer-s2 .layer-time { color: #c084fc; }
+
+  .layer-s3 { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251,191,36,0.15); }
+  .layer-s3 .layer-name { color: #fbbf24; }
+  .layer-s3 .layer-time { color: #fbbf24; }
+
+  /* Keyboard hint */
+  .key-hint {
+    position: fixed;
+    bottom: 4rem;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #475569;
+    font-size: 0.75rem;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+
+<div class="slide-container" id="slideContainer">
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 1: Title -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-title active" data-index="0">
+    <div style="max-width: 900px;">
+      <h1>agent4</h1>
+      <p class="subtitle">
+        Dify-like 视觉化模型连接器 · 速度优先架构<br>
+        <span style="font-size:0.9rem; color:#64748b;">FSRS 自成长 · MCTS 决策树 · 六层缓存级联 · 并行 DAG 引擎</span>
+      </p>
+      <div>
+        <span class="badge badge-blue">零推理返回 ≥50%</span>
+        <span class="badge badge-purple">FAST 路径 &lt;3s</span>
+        <span class="badge badge-green">缓存命中率 &gt;55%</span>
+        <span class="badge badge-amber">加权平均延迟 &lt;1.3s</span>
+      </div>
+    </div>
+    <div class="slide-number">1 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 2: 为什么需要优化？ -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="1">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>为什么需要优化？</h2>
+      <div class="section-line"></div>
+
+      <div class="compare-row">
+        <div class="compare-col old">
+          <h3>传统方案的问题</h3>
+          <ul>
+            <li>每次请求都走完整 LLM 推理链路</li>
+            <li>缓存用 LRU/LFU，不知道「未来复用概率」</li>
+            <li>无动态难度预判，所有请求一刀切</li>
+            <li>无法感知分布漂移，冷数据占缓存空间</li>
+            <li>无硬时限控制，慢请求拖垮 P99</li>
+            <li>无预热机制，每次从头推理</li>
+          </ul>
+        </div>
+        <div class="compare-col new">
+          <h3>agent4 的解法</h3>
+          <ul>
+            <li>50%+ 请求零推理返回（缓存级联）</li>
+            <li>FSRS 遗忘曲线预测「未来复用概率」</li>
+            <li>KNN + AutoThink 零推理难度预判</li>
+            <li>聚类 FSRS 自动淘汰过时分布</li>
+            <li>TimeBudget 硬时钟：FAST 3s / DEEP 30s</li>
+            <li>FSRS 预热器预加载 KV Prefix</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="insight-box">
+        <p><strong>核心理念</strong>：速度是默认，质量是选项。<br>
+        在推理 <strong>开始之前</strong> 就判定答案是否可用、需要多少 token、应该走快速还是深度路径。<br>
+        让 <strong>50%+ 的请求在 10ms 内以零推理成本返回</strong>。</p>
+      </div>
+    </div>
+    <div class="slide-number">2 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 3: 四层漏斗架构 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="2">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>四层漏斗架构</h2>
+      <div class="section-line"></div>
+
+      <div class="layer-stack">
+        <div class="layer-row layer-s0">
+          <span class="layer-name">Stage-0 判定层</span>
+          <span class="layer-desc">C0 哈希 → C0.5 意图归一化 → C1 语义匹配 → FSRS 预言机  ·  命中任一 → 零推理返回</span>
+          <span class="layer-time">&lt;10ms</span>
+        </div>
+        <div class="layer-row layer-s1">
+          <span class="layer-name">Stage-1 预热层</span>
+          <span class="layer-desc">FSRS 预取方向 · 搜索摘要 · KV Prefix 预热  ·  全部异步，不阻塞生成层</span>
+          <span class="layer-time">5-500ms</span>
+        </div>
+        <div class="layer-row layer-s2">
+          <span class="layer-name">Stage-2 生成层</span>
+          <span class="layer-desc">FAST 路径（1a→1b→Synth，~85% 请求） · DEEP 路径（1a→1b→1c→2→3→4→5，需 --deep）</span>
+          <span class="layer-time">50ms-25s</span>
+        </div>
+        <div class="layer-row layer-s3">
+          <span class="layer-name">Stage-3 后处理层</span>
+          <span class="layer-desc">格式化 · 缓存写回 · FSRS 更新 · SSE 流式</span>
+          <span class="layer-time">1-500ms</span>
+        </div>
+      </div>
+
+      <div class="pipeline" style="margin-top:1.5rem;">
+        <div class="pipeline-stage hit">
+          <div class="stage-label">C0/C0.5/C1</div>
+          <div class="stage-value">40%</div>
+          <div class="stage-sub">零推理返回</div>
+        </div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-stage fast">
+          <div class="stage-label">FAST</div>
+          <div class="stage-value">50%</div>
+          <div class="stage-sub">&lt;3s 终止</div>
+        </div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-stage hit">
+          <div class="stage-label">合计</div>
+          <div class="stage-value" style="color:#4ade80;">90%</div>
+          <div class="stage-sub">&lt;3s 完成</div>
+        </div>
+        <div class="pipeline-arrow">→</div>
+        <div class="pipeline-stage deep">
+          <div class="stage-label">DEEP</div>
+          <div class="stage-value">5%</div>
+          <div class="stage-sub">需 --deep 参数</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-number">3 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 4: 优化目标 1 — 零推理缓存 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="3">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>优化目标 ①  零推理缓存</h2>
+      <div class="section-line"></div>
+
+      <div class="card-grid card-grid-2">
+        <div class="card">
+          <div class="icon">⚡</div>
+          <h3>C0 · 哈希精确匹配</h3>
+          <p>对 (model_id, system_prompt_hash, query_hash) 做精确匹配。<br>命中 + R_cache &gt; 0.95 → 直接返回。</p>
+          <div class="metric">&lt;0.1ms</div>
+        </div>
+        <div class="card">
+          <div class="icon">🧠</div>
+          <h3>C0.5 · 意图归一化</h3>
+          <p>同一意图不同表述共享缓存。输入聚类 → FSRS 状态管理。<br>「Rust 所有权」与 "What is ownership" 命中同一缓存。</p>
+          <div class="metric green">+10% 命中</div>
+        </div>
+        <div class="card">
+          <div class="icon">🔍</div>
+          <h3>C1 · 语义匹配</h3>
+          <p>对 query embedding 做 cosine &gt; 0.92 匹配。<br>FSRS 判定 R_cache &gt; 0.9 → 返回；R &gt; 0.7 → 带 hint 生成。</p>
+          <div class="metric">&lt;5ms</div>
+        </div>
+        <div class="card">
+          <div class="icon">🛠️</div>
+          <h3>C1.5 · 工具缓存</h3>
+          <p>确定性工具调用结果缓存（搜索、API、文件读取）。<br>对 (tool_name, params_hash) 做精确匹配。</p>
+          <div class="metric green">+5% 命中</div>
+        </div>
+      </div>
+
+      <div class="stats-row" style="margin-top:1rem;">
+        <div class="stat-box green">
+          <div class="stat-number">55%+</div>
+          <div class="stat-label">总缓存命中率</div>
+        </div>
+        <div class="stat-box blue">
+          <div class="stat-number">40%</div>
+          <div class="stat-label">零推理返回（C0+C0.5+C1）</div>
+        </div>
+        <div class="stat-box amber">
+          <div class="stat-number">&lt;10ms</div>
+          <div class="stat-label">缓存判定总耗时</div>
+        </div>
+        <div class="stat-box purple">
+          <div class="stat-number">6 层</div>
+          <div class="stat-label">缓存级联（C0-C3a）</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-number">4 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 5: 优化目标 2 — FSRS 缓存聚类 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="4">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>优化目标 ②  FSRS 缓存聚类</h2>
+      <div class="section-line"></div>
+
+      <div class="card-grid card-grid-3" style="margin-bottom:1rem;">
+        <div class="card">
+          <div class="icon">🎯</div>
+          <h3>意图 = 虚拟题目</h3>
+          <p>将历史输入聚为「意图簇」，每个簇视为一个 FSRS 记忆单元。<br>新输入落入簇半径内 = 一次有效「复习」。</p>
+        </div>
+        <div class="card">
+          <div class="icon">📈</div>
+          <h3>遗忘曲线 = 淘汰策略</h3>
+          <p>R = 0.9^(elapsed / S)。S 衰减到阈值以下 → 自动淘汰。<br>淘汰的是「未来复用概率最低」的条目，而非最旧。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🔄</div>
+          <h3>分布漂移自适应</h3>
+          <p>用户兴趣从「代码」转向「写作」→<br>代码簇 S 衰减 → 淘汰；写作簇 S 增长 → 保留。</p>
+        </div>
+      </div>
+
+      <table>
+        <tr><th>策略</th><th>依据</th><th>局限</th><th>FSRS-Cache</th></tr>
+        <tr><td>LRU</td><td>最后访问时间</td><td>忽略频率，可能淘汰热点</td><td>❌</td></tr>
+        <tr><td>LFU</td><td>累计访问次数</td><td>累计滞后，无法响应分布变化</td><td>❌</td></tr>
+        <tr><td><strong>FSRS-Cache</strong></td><td><strong>未来复用概率</strong></td><td><strong>综合时间+频率+分布趋势</strong></td><td><strong>✅</strong></td></tr>
+      </table>
+
+      <div class="insight-box" style="margin-top:1rem;">
+        <p><strong>核心创新</strong>：将 FSRS 从「记忆算法」跨域迁移为「缓存调度算法」。<br>
+        预测的不再是人脑的遗忘曲线，而是 <strong>输入分布的变化曲线</strong>。</p>
+      </div>
+    </div>
+    <div class="slide-number">5 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 6: 优化目标 3 — FSRS 预言机 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="5">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>优化目标 ③  FSRS 预言机</h2>
+      <div class="section-line"></div>
+
+      <div class="insight-box">
+        <p><strong>核心思想</strong>：在推理 <strong>开始之前</strong> 就预测答案是否可用、难度几何、需要多少方向。<br>
+        三重角色：<strong>预言机</strong>（零推理预判） + <strong>预热器</strong>（预加载） + <strong>淘汰器</strong>（遗忘曲线）</p>
+      </div>
+
+      <div style="display:flex; gap:1.5rem; margin:1.2rem 0;">
+        <div style="flex:1; background:rgba(30,41,59,0.5); border-radius:10px; padding:1.2rem; border:1px solid rgba(51,65,85,0.4);">
+          <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.8rem;">
+            <span style="font-size:1.4rem;">🔮</span>
+            <span style="font-weight:600; color:#e2e8f0;">Oracle 决策流程</span>
+          </div>
+          <div style="font-size:0.85rem; color:#94a3b8; line-height:1.7;">
+            <div style="padding:0.3rem 0;">Step 1: C0 哈希匹配 → R&gt;0.95 → 🟢 返回</div>
+            <div style="padding:0.3rem 0;">Step 2: C0.5 意图归一化 → R&gt;0.85 → 🟢 返回</div>
+            <div style="padding:0.3rem 0;">Step 3: C1 语义匹配 → R&gt;0.9 → 🟢 返回</div>
+            <div style="padding:0.3rem 0;">Step 4: KNN 难度预判（5近邻）</div>
+            <div style="padding:0.3rem 0;">Step 5: 综合决策 → 动作 + 预算</div>
+          </div>
+        </div>
+        <div style="flex:1; background:rgba(30,41,59,0.5); border-radius:10px; padding:1.2rem; border:1px solid rgba(51,65,85,0.4);">
+          <div style="display:flex; align-items:center; gap:0.6rem; margin-bottom:0.8rem;">
+            <span style="font-size:1.4rem;">⚡</span>
+            <span style="font-weight:600; color:#e2e8f0;">难度预判 → 动作映射</span>
+          </div>
+          <div style="font-size:0.85rem; color:#94a3b8; line-height:1.7;">
+            <div style="padding:0.3rem 0;">D &lt; 3.0 → <span style="color:#4ade80;">FastGenerate(200t)</span></div>
+            <div style="padding:0.3rem 0;">D 3-5 + 可缓存 → <span style="color:#38bdf8;">FastGenerateWithSearch</span></div>
+            <div style="padding:0.3rem 0;">D 5-6 → <span style="color:#fbbf24;">MultiDirection(2方向)</span></div>
+            <div style="padding:0.3rem 0;">D 6-8 → <span style="color:#c084fc;">MultiDirection(3方向)</span></div>
+            <div style="padding:0.3rem 0;">D &gt; 8 → <span style="color:#f87171;">DeepPath(需--deep)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-number">6 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 7: 优化目标 4 — FAST/DEEP 双模式 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="6">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>优化目标 ④  FAST / DEEP 双模式</h2>
+      <div class="section-line"></div>
+
+      <div class="stats-row">
+        <div class="stat-box blue">
+          <div class="stat-number">85%</div>
+          <div class="stat-label">请求走 FAST 路径</div>
+        </div>
+        <div class="stat-box green">
+          <div class="stat-number">3s</div>
+          <div class="stat-label">FAST 硬时限</div>
+        </div>
+        <div class="stat-box purple">
+          <div class="stat-number">5%</div>
+          <div class="stat-label">请求走 DEEP 路径</div>
+        </div>
+        <div class="stat-box amber">
+          <div class="stat-number">30s</div>
+          <div class="stat-label">DEEP 硬时限</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>维度</th>
+            <th>FAST（默认）</th>
+            <th>DEEP（--deep）</th>
+          </tr>
+          <tr>
+            <td>适用请求</td>
+            <td>~85%（简单问答、翻译、摘要）</td>
+            <td>~15%（复杂推理、代码生成、分析）</td>
+          </tr>
+          <tr>
+            <td>方向数</td>
+            <td>1-2 方向</td>
+            <td>4 方向 + 交叉讨论</td>
+          </tr>
+          <tr>
+            <td>搜索</td>
+            <td>Tier-1 预取</td>
+            <td>Tier-1 + Tier-2</td>
+          </tr>
+          <tr>
+            <td>云端教练</td>
+            <td>快速 guide (&lt;500t)</td>
+            <td>完整教练 + 双模型审核</td>
+          </tr>
+          <tr>
+            <td>FSRS 收敛</td>
+            <td>❌ 跳过</td>
+            <td>✅ Phase 3 提示词演化</td>
+          </tr>
+          <tr>
+            <td>Early Term</td>
+            <td>confidence &gt; 0.85</td>
+            <td>confidence &gt; 0.9</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="pipeline" style="margin-top:0.5rem;">
+        <div class="pipeline-stage fast">
+          <div class="stage-label">Phase 1a</div>
+          <div class="stage-value">200t</div>
+          <div class="stage-sub">单次回答+自评</div>
+        </div>
+        <div class="pipeline-arrow" style="font-size:0.9rem; color:#475569;">D≤4 → 返回</div>
+        <div class="pipeline-stage fast">
+          <div class="stage-label">Phase 1b</div>
+          <div class="stage-value">2方向</div>
+          <div class="stage-sub">并行+Early Term</div>
+        </div>
+        <div class="pipeline-arrow" style="font-size:0.9rem; color:#475569;">→</div>
+        <div class="pipeline-stage fast">
+          <div class="stage-label">Synth</div>
+          <div class="stage-value">200t</div>
+          <div class="stage-sub">合成输出</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-number">7 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 8: 优化目标 5 — TimeBudget 硬时钟 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="7">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>优化目标 ⑤  TimeBudget 硬时钟</h2>
+      <div class="section-line"></div>
+
+      <div class="card-grid card-grid-2">
+        <div class="card">
+          <div class="icon">⏱️</div>
+          <h3>硬截止期限</h3>
+          <p>每个请求从进入开始计时。FAST 3s / DEEP 30s 到期即截断，<br>返回已有最佳部分结果，绝不超时。</p>
+          <div class="metric green">P99 保证</div>
+        </div>
+        <div class="card">
+          <div class="icon">📊</div>
+          <h3>动态参数缩放</h3>
+          <p>剩余时间越少 → 方向数越少 → 每方向 token 越少。<br>最终方向数 = min(FSRS 建议, TimeBudget 上限)。</p>
+          <div class="metric blue">1-4 方向自适应</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box green">
+          <div class="stat-number">50ms-3s</div>
+          <div class="stat-label">FAST 延迟范围</div>
+        </div>
+        <div class="stat-box blue">
+          <div class="stat-number">~1.3s</div>
+          <div class="stat-label">加权平均延迟</div>
+        </div>
+        <div class="stat-box amber">
+          <div class="stat-number">&lt;3s</div>
+          <div class="stat-label">P95 延迟</div>
+        </div>
+        <div class="stat-box purple">
+          <div class="stat-number">100ms</div>
+          <div class="stat-label">超时截断余量</div>
+        </div>
+      </div>
+
+      <div class="insight-box">
+        <p><strong>TimeBudget 是硬约束</strong>，FSRS 是软建议。<br>
+        所有 Phase 执行前检查 <code>remaining() &gt; estimated_ms ?</code>，<br>
+        不足则跳过该 Phase 或运行降级版本。</p>
+      </div>
+    </div>
+    <div class="slide-number">8 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 9: 优化目标 6 — MCTS 决策树 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="8">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>优化目标 ⑥  MCTS 决策树 + FSRS 联动</h2>
+      <div class="section-line"></div>
+
+      <div class="card-grid card-grid-3">
+        <div class="card">
+          <div class="icon">🌳</div>
+          <h3>UCB1 探索-利用</h3>
+          <p>MCTS 使用 UCB1 公式选择最优子节点。<br>
+          探索常数 C 由 FSRS uncertainty 动态调整。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🧬</div>
+          <h3>FSRS 感知扩展</h3>
+          <p>should_expand() = R &gt; 0.7 &amp;&amp; review_count &gt;= 3。<br>
+          高 R 节点 → 成熟 → 可扩展更多子节点。</p>
+        </div>
+        <div class="card">
+          <div class="icon">👁️</div>
+          <h3>可视化决策路径</h3>
+          <p>前端实时展示 MCTS 树：avg_value、visits、depth。<br>
+          用户可手动 pin/unlock 节点锁定路径。</p>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:1.5rem; margin:1rem 0;">
+        <div style="flex:1; background:rgba(30,41,59,0.5); border-radius:10px; padding:1.2rem; border:1px solid rgba(51,65,85,0.4);">
+          <div style="font-weight:600; color:#38bdf8; margin-bottom:0.5rem;">信任传播</div>
+          <div style="font-size:0.85rem; color:#94a3b8; line-height:1.6;">
+            MCTS backpropagation 值与 FSRS retrievability 联动。<br>
+            高 R 的路径 → 更高的 backprop 值 → 更优的选择。
+          </div>
+        </div>
+        <div style="flex:1; background:rgba(30,41,59,0.5); border-radius:10px; padding:1.2rem; border:1px solid rgba(51,65,85,0.4);">
+          <div style="font-weight:600; color:#c084fc; margin-bottom:0.5rem;">扩展门控</div>
+          <div style="font-size:0.85rem; color:#94a3b8; line-height:1.6;">
+            FSRS growth_potential() × spawn_count() 决定扩展数量。<br>
+            低 R 节点 → 不扩展 → 节省计算资源。
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-number">9 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 10: 性能数据 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="9">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>性能目标分解</h2>
+      <div class="section-line"></div>
+
+      <div class="progress-bar">
+        <div class="progress-seg green" style="width:25%;">C0/L0.5 25%</div>
+        <div class="progress-seg blue" style="width:15%;">C1 15%</div>
+        <div class="progress-seg" style="width:5%; background:#34d399;">C1.5 5%</div>
+        <div class="progress-seg" style="width:25%; background:#60a5fa;">Phase 1a 25%</div>
+        <div class="progress-seg" style="width:18%; background:#fbbf24;">Phase 1b 18%</div>
+        <div class="progress-seg" style="width:7%; background:#f472b6;">Phase 2 7%</div>
+        <div class="progress-seg purple" style="width:5%;">DEEP 5%</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:#64748b; margin-bottom:1.5rem;">
+        <span>零推理 &lt;10ms</span>
+        <span>FAST &lt;500ms</span>
+        <span>FAST &lt;3s</span>
+        <span>DEEP &lt;30s</span>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box green">
+          <div class="stat-number">45%</div>
+          <div class="stat-label">缓存命中率（含工具缓存）</div>
+        </div>
+        <div class="stat-box blue">
+          <div class="stat-number">50%</div>
+          <div class="stat-label">FAST 终止率</div>
+        </div>
+        <div class="stat-box amber">
+          <div class="stat-number">5%</div>
+          <div class="stat-label">DEEP 全流程</div>
+        </div>
+        <div class="stat-box purple">
+          <div class="stat-number">&lt;1.3s</div>
+          <div class="stat-label">加权平均延迟</div>
+        </div>
+      </div>
+
+      <table>
+        <tr><th>指标</th><th>纯 LRU</th><th>纯 LFU</th><th>FSRS-Cache</th></tr>
+        <tr><td>缓存命中率</td><td>35%</td><td>42%</td><td><strong style="color:#4ade80;">55%+</strong></td></tr>
+        <tr><td>分布漂移响应</td><td>慢</td><td>慢（累积滞后）</td><td><strong style="color:#4ade80;">快（S 衰减实时）</strong></td></tr>
+        <tr><td>冷启动策略</td><td>无</td><td>无</td><td><strong style="color:#4ade80;">新簇 S=0 → 快速学习</strong></td></tr>
+        <tr><td>淘汰质量</td><td>可能淘汰热点</td><td>可能保留僵尸</td><td><strong style="color:#4ade80;">淘汰最低未来复用概率</strong></td></tr>
+      </table>
+    </div>
+    <div class="slide-number">10 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 11: 跨项目创新来源 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="10">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>跨项目创新借鉴</h2>
+      <div class="section-line"></div>
+
+      <div class="card-grid card-grid-3">
+        <div class="card">
+          <div class="icon">🤖</div>
+          <h3>agent2 · 多方向+交叉讨论</h3>
+          <p>Phase 1b 多方向并行 + Phase 1c 交叉审阅。<br>
+          方向间交换摘要 → 修正 → 融合输出。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🔧</div>
+          <h3>MCP 工具集成</h3>
+          <p>SSE/Streamable HTTP 协议的工具调用。<br>
+          L1.5 工具缓存（TTL 驱动）。</p>
+        </div>
+        <div class="card">
+          <div class="icon">📝</div>
+          <h3>agent · 工作流模板</h3>
+          <p>支持 {query} / {step:id} 模板变量。<br>
+          visible 字段控制中间步骤隐藏。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🗺️</div>
+          <h3>A* 调度器 + Slot 管理</h3>
+          <p>多模型并发请求的最优 slot 分配。<br>
+          预估 prefill_tps + gen_tps → 最小化累积延迟。</p>
+        </div>
+        <div class="card">
+          <div class="icon">💭</div>
+          <h3>三层记忆体系</h3>
+          <p>工作记忆 (P⁺/P⁰/P⁻) → 缓存 RAG → 归档。<br>
+          P⁺ 满 8 → 踢出最低 stability → L2。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🌿</div>
+          <h3>Session 即 Git 分支</h3>
+          <p>fork 探索子方向 → merge 沉淀成果。<br>
+          执行记录 + FSRS 状态可合并。</p>
+        </div>
+      </div>
+    </div>
+    <div class="slide-number">11 / 12</div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════ -->
+  <!-- Slide 12: 总结 -->
+  <!-- ════════════════════════════════════════════════ -->
+  <div class="slide slide-content" data-index="11">
+    <div style="max-width: 1100px; width:100%;">
+      <h2>总结：一条原则，六个优化</h2>
+      <div class="section-line"></div>
+
+      <div class="insight-box" style="text-align:center;">
+        <p style="font-size:1.3rem; font-weight:600; color:#38bdf8;">
+          「速度是默认，质量是选项」
+        </p>
+        <p style="margin-top:0.8rem;">
+          让 <strong>50%+ 的请求在 10ms 内以零推理成本返回</strong>。<br>
+          剩下的在 <strong>3s（FAST）或 30s（DEEP）</strong> 内完成，绝不超时。
+        </p>
+      </div>
+
+      <div class="card-grid card-grid-3">
+        <div class="card" style="text-align:center;">
+          <div class="icon">⚡</div>
+          <h3>① 零推理缓存</h3>
+          <p>六层级联瀑布判定，55%+ 命中率</p>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="icon">🧠</div>
+          <h3>② FSRS 缓存聚类</h3>
+          <p>遗忘曲线驱动分布自适应对齐</p>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="icon">🔮</div>
+          <h3>③ FSRS 预言机</h3>
+          <p>零推理预判：命中？难度？方向数？</p>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="icon">🚀</div>
+          <h3>④ FAST/DEEP</h3>
+          <p>双模式 + Early Term 智能截断</p>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="icon">⏱️</div>
+          <h3>⑤ TimeBudget</h3>
+          <p>硬时钟约束，P99 保证不超时</p>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div class="icon">🌳</div>
+          <h3>⑥ MCTS+FSRS</h3>
+          <p>决策树可视化 + FSRS 感知扩展</p>
+        </div>
+      </div>
+
+      <div style="text-align:center; margin-top:2rem; color:#64748b; font-size:0.85rem;">
+        agent4 · Rust 实现 · axum 服务器 · 并行 DAG 引擎 · 2026
+      </div>
+    </div>
+    <div class="slide-number">12 / 12</div>
+  </div>
+
+</div>
+
+<!-- ── Navigation ── -->
+<div class="nav-bar">
+  <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)">← 上一页</button>
+  <div class="nav-dots" id="navDots"></div>
+  <span class="nav-page" id="pageInfo">1 / 12</span>
+  <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">下一页 →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const totalSlides = slides.length;
+  let current = 0;
+
+  // Build dots
+  const dotsContainer = document.getElementById('navDots');
+  for (let i = 0; i < totalSlides; i++) {
+    const dot = document.createElement('button');
+    dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+    dot.setAttribute('data-index', i);
+    dot.addEventListener('click', () => goToSlide(i));
+    dotsContainer.appendChild(dot);
+  }
+
+  function goToSlide(index) {
+    if (index === current) return;
+    if (index < 0 || index >= totalSlides) return;
+
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+
+    // Reset exit after animation
+    setTimeout(() => {
+      slides[current].classList.remove('exit');
+    }, 500);
+
+    current = index;
+    slides[current].classList.add('active');
+
+    // Update dots
+    document.querySelectorAll('.nav-dot').forEach((d, i) => {
+      d.classList.toggle('active', i === current);
+    });
+
+    // Update page info
+    document.getElementById('pageInfo').textContent = `${current + 1} / ${totalSlides}`;
+
+    // Update buttons
+    document.getElementById('prevBtn').disabled = current === 0;
+    document.getElementById('nextBtn').disabled = current === totalSlides - 1;
+  }
+
+  function changeSlide(delta) {
+    goToSlide(current + delta);
+  }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+      e.preventDefault();
+      changeSlide(1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      changeSlide(-1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      goToSlide(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      goToSlide(totalSlides - 1);
+    }
+  });
+
+  // Touch support
+  let touchStartX = 0;
+  document.addEventListener('touchstart', (e) => {
+    touchStartX = e.changedTouches[0].screenX;
+  });
+  document.addEventListener('touchend', (e) => {
+    const diff = touchStartX - e.changedTouches[0].screenX;
+    if (Math.abs(diff) > 50) {
+      changeSlide(diff > 0 ? 1 : -1);
+    }
+  });
+
+  // Initial button state
+  document.getElementById('prevBtn').disabled = true;
+</script>
+
+</body>
+</html>

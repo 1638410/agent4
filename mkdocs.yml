@@ -1,0 +1,50 @@
+site_name: agent4 用户文档
+site_description: Dify-like 可视化模型连接器 — FSRS 自生长 + MCTS 决策树 + 多级缓存
+site_author: agent4
+docs_dir: docs-user
+site_dir: site
+theme:
+  name: mkdocs
+  language: zh
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: 切换暗色模式
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: 切换亮色模式
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.indexes
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+
+nav:
+  - 首页: index.md
+  - 快速开始: quickstart.md
+  - 安装: install.md
+  - CLI 命令:
+      - 概览: commands.md
+      - init 初始化: commands/init.md
+      - serve 服务: commands/serve.md
+      - ask 问答: commands/ask.md
+  - 配置:
+      - 应用配置: config/app.md
+      - 模型配置: config/models.md
+      - 缓存配置: config/cache.md
+  - Flow 工作流:
+      - 概述: flows/index.md
+      - 节点类型: flows/node-types.md
+      - 内置模板: flows/templates.md
+  - REST API: api.md

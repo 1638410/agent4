@@ -1,0 +1,46 @@
+{
+  "id": "__template_code_review__",
+  "name": "代码审查",
+  "description": "代码质量审查：输入代码 → LLM 以审查角色分析 → 逐一列出问题和建议。",
+  "nodes": [
+    {
+      "id": "input_1",
+      "type": "input",
+      "label": "粘贴代码",
+      "position": { "x": 200, "y": 50 },
+      "config": {},
+      "fsrs_state": null
+    },
+    {
+      "id": "llm_1",
+      "type": "llm_call",
+      "label": "审查分析",
+      "position": { "x": 200, "y": 200 },
+      "config": {
+        "model_id": "local-llama",
+        "system_prompt": "你是一位资深代码审查专家。请对用户提供的代码逐一审查：\n1. 安全性问题\n2. 性能瓶颈\n3. 代码可读性\n4. 最佳实践偏离\n\n每个问题标注严重程度 (🔴高/🟡中/🟢低)，并给出改进建议。",
+        "temperature": 0.3,
+        "max_tokens": 2048
+      },
+      "fsrs_state": null
+    },
+    {
+      "id": "output_1",
+      "type": "output",
+      "label": "审查报告",
+      "position": { "x": 200, "y": 350 },
+      "config": {},
+      "fsrs_state": null
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "input_1", "target": "llm_1", "label": null, "condition": null },
+    { "id": "e2", "source": "llm_1", "target": "output_1", "label": null, "condition": null }
+  ],
+  "metadata": {
+    "created_at": "",
+    "updated_at": "",
+    "version": 1,
+    "tags": ["template", "code-review", "quality"]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080,
+    "static_dir": "static"
+  },
+  "models": [
+    {
+      "id": "local-llama",
+      "name": "Local Llama.cpp",
+      "type": "chat",
+      "provider": "llama.cpp",
+      "base_url": "http://127.0.0.1:8081",
+      "api_key": null,
+      "model_name": "default",
+      "tags": ["fast", "local"],
+      "priority": 10
+    }
+  ],
+  "cache": {
+    "ngram_n": 3,
+    "l0_ttl_secs": 300,
+    "l1_ttl_secs": 3600,
+    "max_l0_entries": 1024,
+    "max_l1_entries": 8192
+  },
+  "fsrs": {
+    "default_difficulty": 5.0,
+    "default_stability_days": 1.0,
+    "w": [0.4, 0.6, 2.4, 5.8, 4.93, 0.94, 0.86, 0.01, 1.49, 0.14, 0.94, 2.18, 0.05, 0.34, 1.26, 0.29, 2.61, 0.17, 0.0]
+  },
+  "mcts": {
+    "exploration_constant": 1.41,
+    "max_rollouts": 50,
+    "max_depth": 10
+  }
+}

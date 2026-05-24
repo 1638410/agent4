@@ -1,0 +1,55 @@
+{
+  "id": "__template_search_enhanced__",
+  "name": "搜索增强问答",
+  "description": "先查缓存 → 未命中时调用 LLM 并缓存。适合重复查询场景。",
+  "nodes": [
+    {
+      "id": "input_1",
+      "type": "input",
+      "label": "用户提问",
+      "position": { "x": 200, "y": 50 },
+      "config": {},
+      "fsrs_state": null
+    },
+    {
+      "id": "cache_1",
+      "type": "cache",
+      "label": "缓存检查",
+      "position": { "x": 200, "y": 180 },
+      "config": { "cache_ttl": 300 },
+      "fsrs_state": null
+    },
+    {
+      "id": "llm_1",
+      "type": "llm_call",
+      "label": "LLM 回答",
+      "position": { "x": 200, "y": 310 },
+      "config": {
+        "model_id": "local-llama",
+        "temperature": 0.5,
+        "max_tokens": 1024
+      },
+      "fsrs_state": null
+    },
+    {
+      "id": "output_1",
+      "type": "output",
+      "label": "返回结果",
+      "position": { "x": 200, "y": 450 },
+      "config": {},
+      "fsrs_state": null
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "input_1", "target": "cache_1", "label": null, "condition": null },
+    { "id": "e2", "source": "cache_1", "target": "llm_1", "label": "cache miss", "condition": null },
+    { "id": "e3", "source": "cache_1", "target": "output_1", "label": "cache hit", "condition": null },
+    { "id": "e4", "source": "llm_1", "target": "output_1", "label": null, "condition": null }
+  ],
+  "metadata": {
+    "created_at": "",
+    "updated_at": "",
+    "version": 1,
+    "tags": ["template", "search", "cache", "efficient"]
+  }
+}

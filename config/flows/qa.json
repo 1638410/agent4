@@ -1,0 +1,45 @@
+{
+  "id": "__template_qa__",
+  "name": "Q&A (通用问答)",
+  "description": "单轮问答：用户提问 → LLM 回答 → 返回。最简单直接的流程。",
+  "nodes": [
+    {
+      "id": "input_1",
+      "type": "input",
+      "label": "用户输入",
+      "position": { "x": 200, "y": 50 },
+      "config": {},
+      "fsrs_state": null
+    },
+    {
+      "id": "llm_1",
+      "type": "llm_call",
+      "label": "LLM 回答",
+      "position": { "x": 200, "y": 200 },
+      "config": {
+        "model_id": "local-llama",
+        "temperature": 0.7,
+        "max_tokens": 1024
+      },
+      "fsrs_state": null
+    },
+    {
+      "id": "output_1",
+      "type": "output",
+      "label": "返回结果",
+      "position": { "x": 200, "y": 350 },
+      "config": {},
+      "fsrs_state": null
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "input_1", "target": "llm_1", "label": null, "condition": null },
+    { "id": "e2", "source": "llm_1", "target": "output_1", "label": null, "condition": null }
+  ],
+  "metadata": {
+    "created_at": "",
+    "updated_at": "",
+    "version": 1,
+    "tags": ["template", "qa", "simple"]
+  }
+}
